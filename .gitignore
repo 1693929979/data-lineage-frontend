@@ -30,3 +30,6 @@ coverage/
 .cache/
 .npm-cache/
 .eslintcache
+
+# Local Git worktrees
+.worktrees/
