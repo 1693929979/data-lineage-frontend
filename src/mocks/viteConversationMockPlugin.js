@@ -6,10 +6,14 @@ import {
 
 export function parseConversationListQuery(searchParams) {
   return {
-    start: Number(searchParams.get('start')),
-    size: Number(searchParams.get('size')),
+    start: parseRequiredNumber(searchParams.get('start')),
+    size: parseRequiredNumber(searchParams.get('size')),
     callid: searchParams.get('callid') || undefined,
   }
+}
+
+function parseRequiredNumber(value) {
+  return value === null || value.trim() === '' ? Number.NaN : Number(value)
 }
 
 export function conversationMockApiPlugin() {

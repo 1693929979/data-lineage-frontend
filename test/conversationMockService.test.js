@@ -21,6 +21,20 @@ test('does not coerce an invalid pagination query into a valid number', () => {
   )
 })
 
+for (const [label, query] of [
+  ['missing start', 'size=10'],
+  ['blank start', 'start=&size=10'],
+  ['missing size', 'start=0'],
+  ['blank size', 'start=0&size='],
+]) {
+  test(`rejects ${label} as invalid pagination`, () => {
+    assert.throws(
+      () => listMockConversations(parseConversationListQuery(new URLSearchParams(query))),
+      (error) => error instanceof MockApiError && error.status === 400 && error.code === 'INVALID_PAGINATION',
+    )
+  })
+}
+
 test('returns the first 10 callids for the fixed page size', () => {
   const result = listMockConversations({ start: 0, size: 10 })
 

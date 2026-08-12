@@ -25,7 +25,7 @@ const createQueue = ({ index, transferId, transferDatetime, abandonFlag = false 
   abandon_flag: abandonFlag,
   release_reason: abandonFlag ? '客户主动挂断' : null,
   wait_duration: abandonFlag ? 76 : 32,
-  async_status: abandonFlag ? '未预约' : '未预约',
+  async_status: '未预约',
   queue_start_time: transferDatetime,
 })
 
