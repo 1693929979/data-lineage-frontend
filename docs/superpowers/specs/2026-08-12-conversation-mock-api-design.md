@@ -22,7 +22,7 @@
 
 ### 方案 B：通过 Vite 开发服务器中间件模拟正式接口（采用）
 
-Vite 仅在开发期拦截正式的 `/api/v1/conversations` 路径。页面通过 `fetch` 调用请求模块，既不知道也不导入模拟数据。将 `VITE_USE_MOCK_API` 设为 `false` 后，中间件停止拦截，浏览器请求自动落到同一路径的真实服务；若后端跨域部署，则通过 `VITE_API_BASE_URL` 配置服务根地址。
+Vite 仅在开发期拦截正式的 `/api/v1/conversations` 路径。页面通过 `fetch` 调用请求模块，既不知道也不导入模拟数据。将 `VITE_USE_MOCK_API` 设为 `false` 后，Mock 中间件停止拦截；同源部署时该路径应由后端或反向代理处理，若后端跨域部署，则通过 `VITE_API_BASE_URL` 配置服务根地址。需要注意，在没有配置后端代理的纯 Vite 开发服务器中，普通 `curl` 请求可能被 SPA history fallback 处理为 `200 text/html` 的 `index.html`，而不是 `404`；使用 `Accept: application/json` 可验证该 API 路径未被 Mock 处理，此时未配置真实服务则返回 `404`。
 
 ### 方案 C：引入 MSW 等第三方 Mock 框架
 
