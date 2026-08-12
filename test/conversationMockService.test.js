@@ -5,6 +5,21 @@ import {
   getMockConversation,
   listMockConversations,
 } from '../src/mocks/conversationMockService.js'
+import { parseConversationListQuery } from '../src/mocks/viteConversationMockPlugin.js'
+
+test('parses pagination and optional callid from an HTTP query string', () => {
+  assert.deepEqual(
+    parseConversationListQuery(new URLSearchParams('start=10&size=10&callid=C202608120011')),
+    { start: 10, size: 10, callid: 'C202608120011' },
+  )
+})
+
+test('does not coerce an invalid pagination query into a valid number', () => {
+  assert.deepEqual(
+    parseConversationListQuery(new URLSearchParams('start=one&size=10')),
+    { start: Number.NaN, size: 10, callid: undefined },
+  )
+})
 
 test('returns the first 10 callids for the fixed page size', () => {
   const result = listMockConversations({ start: 0, size: 10 })
