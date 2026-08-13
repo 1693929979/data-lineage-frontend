@@ -32,6 +32,7 @@ const journeyZoom = ref(0.72)
 const journeyPan = reactive({ x: 14, y: 16 })
 const canvasDragging = ref(false)
 const isCanvasFullscreen = ref(false)
+const fullscreenAvailable = ref(false)
 const dragStart = reactive({ x: 0, y: 0, panX: 0, panY: 0 })
 
 let latestDetailRequest = 0
@@ -262,12 +263,22 @@ function resetJourneyCanvas() {
   fitJourneyCanvas()
 }
 
+function detectFullscreenAvailability() {
+  fullscreenAvailable.value = Boolean(
+    document.fullscreenEnabled
+    && typeof document.documentElement?.requestFullscreen === 'function'
+    && typeof document.exitFullscreen === 'function',
+  )
+}
+
 function handleFullscreenChange() {
   isCanvasFullscreen.value = document.fullscreenElement === canvasPanelRef.value
   requestAnimationFrame(fitJourneyCanvas)
 }
 
 function toggleJourneyFullscreen() {
+  if (!fullscreenAvailable.value) return
+
   const panel = canvasPanelRef.value
   if (!panel) return
 
@@ -303,6 +314,7 @@ function handleCanvasWheel(event) {
 }
 
 onMounted(async () => {
+  detectFullscreenAvailability()
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   const selectedFromUrl = readUrlState()
   await loadList({ selectedFromUrl })
@@ -427,7 +439,15 @@ onBeforeUnmount(() => {
             </button>
             <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-focus-button" type="button" @click="focusCurrentJourneyNode">聚焦当前节点</button>
             <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-reset-button" type="button" @click="resetJourneyCanvas">重置视图</button>
-            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-fullscreen-button" type="button" @click="toggleJourneyFullscreen">{{ isCanvasFullscreen ? '退出全屏' : '全屏查看' }}</button>
+            <button
+              v-if="detailView === 'canvas' && detail"
+              class="detail-fit-button journey-fullscreen-button"
+              type="button"
+              :disabled="!fullscreenAvailable"
+              :aria-label="fullscreenAvailable ? undefined : '浏览器不支持全屏查看'"
+              :title="fullscreenAvailable ? undefined : '当前浏览器不支持全屏查看'"
+              @click="toggleJourneyFullscreen"
+            >{{ fullscreenAvailable ? (isCanvasFullscreen ? '退出全屏' : '全屏查看') : '全屏不可用' }}</button>
           </div>
         </header>
 

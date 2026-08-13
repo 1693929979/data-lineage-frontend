@@ -1726,6 +1726,15 @@ a:focus-visible {
   background: #f5f9fd;
 }
 
+.journey-fullscreen-button:disabled {
+  cursor: not-allowed;
+  border-color: #c7d0db;
+  background: #eef2f6;
+  color: #68778a;
+  box-shadow: none;
+  opacity: 1;
+}
+
 .detail-loading,
 .detail-error {
   display: grid;
