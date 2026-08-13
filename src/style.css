@@ -1761,6 +1761,102 @@ a:focus-visible {
   color: #ba5656;
 }
 
+.detail-empty-results {
+  display: grid;
+  min-height: 620px;
+  flex: 1;
+  grid-template-columns: minmax(420px, 1fr) 300px;
+}
+
+.empty-journey-canvas {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: hidden;
+  place-items: center;
+  background: #f7fafd;
+}
+
+.empty-journey-grid {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#cbd9e8 0.8px, transparent 0.8px);
+  background-position: -4px -4px;
+  background-size: 16px 16px;
+  opacity: 0.64;
+}
+
+.empty-journey-message {
+  position: relative;
+  display: grid;
+  width: min(340px, calc(100% - 40px));
+  justify-items: center;
+  gap: 10px;
+  border: 1px solid #dce6f0;
+  border-radius: 10px;
+  padding: 26px 24px;
+  background: rgb(255 255 255 / 90%);
+  box-shadow: 0 8px 22px rgb(37 65 95 / 6%);
+  color: #6c7d90;
+  text-align: center;
+}
+
+.empty-node-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid #c7d7e7;
+  border-radius: 8px;
+  background: #edf4fb;
+  color: #3875a8;
+}
+
+.empty-node-icon svg {
+  width: 19px;
+}
+
+.empty-journey-message h3 {
+  margin: 2px 0 0;
+  color: #2d455e;
+  font-size: 14px;
+}
+
+.empty-journey-message p {
+  max-width: 260px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.empty-field-panel {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  border-left: 1px solid #e3ebf3;
+  padding: 25px 18px;
+  background: #fff;
+}
+
+.empty-field-panel p {
+  margin: 0 0 5px;
+  color: #8b9aac;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.empty-field-panel strong {
+  color: #334a62;
+  font-size: 14px;
+}
+
+.empty-field-panel span {
+  color: #8190a1;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
 .journey-detail-layout {
   display: grid;
   min-height: 620px;
@@ -2368,6 +2464,10 @@ a:focus-visible {
   }
 
   .journey-detail-layout {
+    grid-template-columns: minmax(380px, 1fr) 260px;
+  }
+
+  .detail-empty-results {
     grid-template-columns: minmax(380px, 1fr) 260px;
   }
 

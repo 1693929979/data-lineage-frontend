@@ -20,6 +20,7 @@ const committedKeyword = ref('')
 const listLoading = ref(false)
 const listError = ref('')
 const selectedCallid = ref('')
+const searchEmptyWithDetail = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
 const detailError = ref('')
@@ -35,6 +36,7 @@ let listAnimation
 let detailAnimation
 
 const hasSelection = computed(() => Boolean(selectedCallid.value))
+const hasDetailLayout = computed(() => hasSelection.value || searchEmptyWithDetail.value)
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
 const resultSummary = computed(() => (total.value ? `共 ${total.value} 条 · 第 ${page.value}/${totalPages.value} 页` : '暂无匹配会话'))
 const journey = computed(() => (detail.value ? buildConversationJourney(detail.value) : null))
@@ -67,7 +69,7 @@ function readUrlState() {
   return params.get('selected')?.trim() ?? ''
 }
 
-async function loadList({ selectedFromUrl = '' } = {}) {
+async function loadList({ selectedFromUrl = '', selectFirstItem = false, preserveDetailOnEmpty = false } = {}) {
   listLoading.value = true
   listError.value = ''
   try {
@@ -81,11 +83,15 @@ async function loadList({ selectedFromUrl = '' } = {}) {
 
     if (page.value > totalPages.value && result.total) {
       page.value = totalPages.value
-      return loadList({ selectedFromUrl })
+      return loadList({ selectedFromUrl, selectFirstItem, preserveDetailOnEmpty })
     }
 
     if (selectedFromUrl && result.items.some((item) => item.callid === selectedFromUrl)) {
-      await selectConversation(selectedFromUrl, { animate: false })
+      await selectConversation(selectedFromUrl, { animate: false, toggle: false })
+    } else if (selectFirstItem && result.items[0]) {
+      await selectConversation(result.items[0].callid, { animate: false, toggle: false })
+    } else if (preserveDetailOnEmpty && !result.items.length) {
+      searchEmptyWithDetail.value = true
     }
   } catch (error) {
     listItems.value = []
@@ -125,10 +131,16 @@ function animateFirstSelection(firstRect) {
   }
 }
 
-async function selectConversation(callid, { animate = true } = {}) {
+async function selectConversation(callid, { animate = true, toggle = true } = {}) {
+  if (toggle && callid === selectedCallid.value) {
+    closeDetail()
+    return
+  }
+
   const wasSelected = hasSelection.value
   const firstRect = !wasSelected && animate ? listPanelRef.value?.getBoundingClientRect() : null
   selectedCallid.value = callid
+  searchEmptyWithDetail.value = false
   detail.value = null
   detailError.value = ''
   detailLoading.value = true
@@ -157,6 +169,7 @@ async function selectConversation(callid, { animate = true } = {}) {
 function closeDetail() {
   latestDetailRequest += 1
   selectedCallid.value = ''
+  searchEmptyWithDetail.value = false
   detail.value = null
   detailError.value = ''
   detailLoading.value = false
@@ -165,10 +178,15 @@ function closeDetail() {
 }
 
 async function submitSearch() {
+  const keepDetailLayout = hasSelection.value
   committedKeyword.value = keywordInput.value.trim()
   page.value = 1
+  if (keepDetailLayout) detailView.value = 'canvas'
   closeDetail()
-  await loadList()
+  await loadList({
+    selectFirstItem: keepDetailLayout,
+    preserveDetailOnEmpty: keepDetailLayout,
+  })
 }
 
 async function clearSearch() {
@@ -181,9 +199,11 @@ async function clearSearch() {
 
 async function changePage(nextPage) {
   if (nextPage < 1 || nextPage > totalPages.value || nextPage === page.value) return
+  const keepDetailOpen = hasSelection.value
   page.value = nextPage
+  if (keepDetailOpen) detailView.value = 'canvas'
   closeDetail()
-  await loadList()
+  await loadList({ selectFirstItem: keepDetailOpen })
 }
 
 function setDetailView(view) {
@@ -273,7 +293,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <section class="calls-workspace" :class="{ 'has-selection': hasSelection }" aria-label="会话浏览与链路详情工作台">
+    <section class="calls-workspace" :class="{ 'has-selection': hasDetailLayout }" aria-label="会话浏览与链路详情工作台">
       <aside ref="listPanelRef" class="calls-list-panel" aria-labelledby="conversation-list-title">
         <header class="calls-list-header">
           <div>
@@ -346,19 +366,23 @@ onBeforeUnmount(() => {
         </footer>
       </aside>
 
-      <section v-if="hasSelection" ref="detailPanelRef" class="conversation-detail-panel" :aria-labelledby="`detail-title-${selectedCallid}`">
+      <section v-if="hasDetailLayout" ref="detailPanelRef" class="conversation-detail-panel" :aria-labelledby="hasSelection ? `detail-title-${selectedCallid}` : 'search-empty-detail-title'">
         <header class="detail-toolbar">
           <div class="detail-title">
             <button class="detail-back" type="button" aria-label="关闭会话详情" @click="closeDetail">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
             </button>
-            <div>
+            <div v-if="hasSelection">
               <p>SELECTED CONVERSATION</p>
               <h2 :id="`detail-title-${selectedCallid}`">{{ selectedCallid }}</h2>
             </div>
+            <div v-else>
+              <p>QUERY RESULT</p>
+              <h2 id="search-empty-detail-title">未找到匹配会话</h2>
+            </div>
           </div>
 
-          <div class="detail-toolbar-actions">
+          <div v-if="hasSelection" class="detail-toolbar-actions">
             <div class="detail-view-switch" aria-label="详情展示方式">
               <button type="button" :class="{ active: detailView === 'canvas' }" @click="setDetailView('canvas')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M7 9h10M7 14h6" /></svg>
@@ -376,7 +400,25 @@ onBeforeUnmount(() => {
           </div>
         </header>
 
-        <div v-if="detailLoading" class="detail-loading" aria-live="polite">
+        <div v-if="searchEmptyWithDetail" class="detail-empty-results" aria-live="polite">
+          <section class="empty-journey-canvas" aria-labelledby="empty-journey-title">
+            <div class="empty-journey-grid" aria-hidden="true"></div>
+            <div class="empty-journey-message">
+              <span class="empty-node-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.2 4.2M8.5 11h5" /></svg>
+              </span>
+              <h3 id="empty-journey-title">没有可展示的服务链路</h3>
+              <p>当前查询条件未匹配任何 callid，请调整关键词后重新查询。</p>
+            </div>
+          </section>
+          <aside class="empty-field-panel" aria-label="字段数据无结果">
+            <p>字段数据</p>
+            <strong>暂无会话详情</strong>
+            <span>查询结果为空，无法加载基础会话与后续服务轨迹。</span>
+          </aside>
+        </div>
+
+        <div v-else-if="detailLoading" class="detail-loading" aria-live="polite">
           <div class="detail-skeleton-title"></div>
           <div class="detail-skeleton-body">
             <span></span><span></span><span></span><span></span>
@@ -388,7 +430,7 @@ onBeforeUnmount(() => {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 8v4.5M12 16h.01" /></svg>
           <strong>会话详情加载失败</strong>
           <span>{{ detailError }}</span>
-          <button type="button" @click="selectConversation(selectedCallid, { animate: false })">重试</button>
+          <button type="button" @click="selectConversation(selectedCallid, { animate: false, toggle: false })">重试</button>
         </div>
 
         <template v-else-if="detail">
