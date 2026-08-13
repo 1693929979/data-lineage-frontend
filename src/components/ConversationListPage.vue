@@ -374,7 +374,6 @@ onBeforeUnmount(() => {
             :style="{ '--stagger-index': index }"
             @click="selectConversation(item.callid)"
           >
-            <span class="callid-index">{{ String((page - 1) * pageSize + index + 1).padStart(2, '0') }}</span>
             <code>{{ item.callid }}</code>
             <span v-if="selectedCallid === item.callid" class="callid-status">已打开</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
