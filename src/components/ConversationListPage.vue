@@ -26,7 +26,7 @@ const searchEmptyWithDetail = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
 const detailError = ref('')
-const detailView = ref('fields')
+const detailView = ref('canvas')
 const selectedNodeId = ref('session')
 const journeyZoom = ref(0.72)
 const journeyPan = reactive({ x: 14, y: 16 })
@@ -58,7 +58,7 @@ function syncUrl() {
   if (page.value > 1) params.set('page', String(page.value))
   if (committedKeyword.value) params.set('keyword', committedKeyword.value)
   if (selectedCallid.value) params.set('selected', selectedCallid.value)
-  if (detailView.value === 'canvas') params.set('view', detailView.value)
+  if (detailView.value === 'fields') params.set('view', detailView.value)
   const query = params.toString()
   window.history.replaceState({}, '', `/calls${query ? `?${query}` : ''}`)
 }
@@ -144,7 +144,7 @@ async function selectConversation(callid, { animate = true, toggle = true, prese
   const wasSelected = hasSelection.value
   const firstRect = !wasSelected && animate ? listPanelRef.value?.getBoundingClientRect() : null
   selectedCallid.value = callid
-  if (!preserveDetailView) detailView.value = 'fields'
+  if (!preserveDetailView) detailView.value = 'canvas'
   searchEmptyWithDetail.value = false
   detail.value = null
   detailError.value = ''
@@ -186,7 +186,7 @@ async function submitSearch() {
   const keepDetailLayout = hasSelection.value
   committedKeyword.value = keywordInput.value.trim()
   page.value = 1
-  if (keepDetailLayout) detailView.value = 'fields'
+  if (keepDetailLayout) detailView.value = 'canvas'
   closeDetail()
   await loadList({
     selectFirstItem: keepDetailLayout,
@@ -206,7 +206,7 @@ async function changePage(nextPage) {
   if (nextPage < 1 || nextPage > totalPages.value || nextPage === page.value) return
   const keepDetailOpen = hasSelection.value
   page.value = nextPage
-  if (keepDetailOpen) detailView.value = 'fields'
+  if (keepDetailOpen) detailView.value = 'canvas'
   closeDetail()
   await loadList({ selectFirstItem: keepDetailOpen })
 }
@@ -386,8 +386,9 @@ onBeforeUnmount(() => {
             :style="{ '--stagger-index': index }"
             @click="selectConversation(item.callid)"
           >
-            <code>{{ item.callid }}</code>
-            <span v-if="selectedCallid === item.callid" class="callid-status">已打开</span>
+            <span class="callid-index">{{ (page - 1) * pageSize + index + 1 }}</span>
+            <code :title="item.callid">{{ item.callid }}</code>
+            <span class="callid-status">{{ selectedCallid === item.callid ? '查看中' : '查看详情' }}</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="m9 5 7 7-7 7" />
             </svg>
@@ -447,7 +448,7 @@ onBeforeUnmount(() => {
               :aria-label="fullscreenAvailable ? undefined : '浏览器不支持全屏查看'"
               :title="fullscreenAvailable ? undefined : '当前浏览器不支持全屏查看'"
               @click="toggleJourneyFullscreen"
-            >{{ fullscreenAvailable ? (isCanvasFullscreen ? '退出全屏' : '全屏查看') : '全屏不可用' }}</button>
+            >{{ fullscreenAvailable ? '全屏查看' : '全屏不可用' }}</button>
           </div>
         </header>
 
@@ -492,10 +493,13 @@ onBeforeUnmount(() => {
                   <h3 id="actual-canvas-title">服务链路画布</h3>
                   <p>节点颜色表示当前会话的实际链路状态</p>
                 </div>
-                <div class="actual-canvas-zoom" aria-label="画布缩放控制">
-                  <button type="button" aria-label="缩小画布" @click="updateJourneyZoom(-0.08)">−</button>
-                  <output :aria-label="`当前缩放 ${Math.round(journeyZoom * 100)}%`">{{ Math.round(journeyZoom * 100) }}%</output>
-                  <button type="button" aria-label="放大画布" @click="updateJourneyZoom(0.08)">+</button>
+                <div class="actual-canvas-controls">
+                  <button v-if="isCanvasFullscreen" class="canvas-fullscreen-exit" type="button" @click="toggleJourneyFullscreen">退出全屏</button>
+                  <div class="actual-canvas-zoom" aria-label="画布缩放控制">
+                    <button type="button" aria-label="缩小画布" @click="updateJourneyZoom(-0.08)">−</button>
+                    <output :aria-label="`当前缩放 ${Math.round(journeyZoom * 100)}%`">{{ Math.round(journeyZoom * 100) }}%</output>
+                    <button type="button" aria-label="放大画布" @click="updateJourneyZoom(0.08)">+</button>
+                  </div>
                 </div>
               </div>
 
