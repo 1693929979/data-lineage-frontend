@@ -2523,6 +2523,17 @@ a:focus-visible {
   color: #526174;
 }
 
+/* SVG text uses fill instead of the inherited text color. */
+.edge text,
+.actual-journey-edge text {
+  fill: #526174;
+}
+
+.search-box input::placeholder,
+.calls-search-control input::placeholder {
+  color: #526174;
+}
+
 .actual-canvas-panel:fullscreen {
   width: 100vw;
   height: 100vh;
@@ -2537,6 +2548,18 @@ a:focus-visible {
 .directory-item:focus-visible {
   outline: 3px solid #1d4ed8;
   outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+  .workspace-toolbar {
+    flex-wrap: wrap;
+  }
+
+  .toolbar-actions {
+    width: 100%;
+    flex: 1 0 100%;
+    justify-content: flex-start;
+  }
 }
 
 @keyframes callsShimmer {
