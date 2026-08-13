@@ -275,6 +275,7 @@ a:focus-visible {
 }
 
 .toolbar-actions {
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
 }
@@ -1614,6 +1615,7 @@ a:focus-visible {
   min-height: 70px;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 14px;
   border-bottom: 1px solid #e4ebf2;
   padding: 0 16px;
@@ -1662,8 +1664,11 @@ a:focus-visible {
 
 .detail-toolbar-actions {
   display: flex;
-  flex: 0 0 auto;
+  min-width: 0;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 9px;
 }
 
@@ -2029,7 +2034,7 @@ a:focus-visible {
   box-shadow: 0 3px 8px rgb(37 66 103 / 7%);
   color: #31465f;
   text-align: left;
-  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1), opacity 160ms ease;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -2120,7 +2125,6 @@ a:focus-visible {
   border-color: #c9d1db;
   background: #f7f8fa;
   box-shadow: none;
-  opacity: 0.62;
 }
 
 .actual-state-inactive .actual-node-type i { background: #9aa5b2; }
@@ -2447,6 +2451,92 @@ a:focus-visible {
 .event-field-group:first-child {
   border-top: 0;
   padding-top: 0;
+}
+
+/* Keep supporting copy readable on the light workspace surfaces. */
+.workspace-title p,
+.canvas-heading p,
+.panel-heading > span,
+.directory-count,
+.directory-legend,
+.canvas-zoom output,
+.edge text,
+.node-type,
+.node-title-row em,
+.node-preview span,
+.node-foot,
+.minimap-label,
+.inspector-heading p,
+.inspector-badge,
+.inspector-domain,
+.rule-list dt,
+.fields-title span,
+.field-item small,
+.no-fields,
+.calls-page-heading > div > p:last-child,
+.calls-list-header p,
+.detail-title p,
+.actual-inspector-heading p,
+.actual-inspector-heading > span,
+.calls-list-header > span,
+.calls-search-form > label,
+.callid-index,
+.callid-status,
+.calls-pagination > span,
+.list-feedback,
+.detail-loading,
+.detail-error,
+.empty-journey-message,
+.empty-field-panel p,
+.empty-field-panel span,
+.actual-canvas-heading p,
+.field-tree-heading p,
+.actual-canvas-zoom output,
+.actual-node-type,
+.actual-node-meta,
+.actual-node-notice,
+.actual-canvas-legend,
+.actual-inspector-notice,
+.actual-field-list article > span,
+.actual-no-fields,
+.field-tree-heading > span,
+.field-tree-section > header p,
+.field-tree-grid article > span,
+.event-field-group article > span,
+.nested-field-section > header > span:last-child,
+.tree-terminal-state,
+.nested-event-card header span,
+.nested-event-card > p {
+  color: #526174;
+}
+
+.field-item code,
+.actual-field-list code,
+.field-tree-grid code,
+.event-field-group code {
+  color: #526174;
+}
+
+.actual-inspector-heading > span.status-abandoned,
+.actual-inspector-heading > span.status-pending,
+.actual-inspector-heading > span.status-inactive {
+  color: #526174;
+}
+
+.actual-canvas-panel:fullscreen {
+  width: 100vw;
+  height: 100vh;
+}
+
+.actual-canvas-panel:fullscreen .actual-canvas-viewport {
+  min-height: 0;
+}
+
+.actual-journey-node:focus-visible,
+.lineage-node:focus-visible,
+.directory-item:focus-visible {
+  outline: 3px solid #1d4ed8;
+  outline-offset: 3px;
 }
 
 @keyframes callsShimmer {
