@@ -1,5 +1,5 @@
 export function resolveDetailView(view) {
-  return view === 'canvas' ? 'canvas' : 'fields'
+  return view === 'fields' ? 'fields' : 'canvas'
 }
 
 export function centerJourneyNode(viewport, node, zoom) {
