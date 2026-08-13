@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { lineageEdges, lineageNodes, navigationItems } from './data/callJourneySchema'
+import ConversationListPage from './components/ConversationListPage.vue'
 
 const routePage = () => navigationItems.find((item) => item.path === window.location.pathname)?.id || 'lineage'
 
@@ -436,6 +437,8 @@ onBeforeUnmount(() => window.removeEventListener('popstate', handlePopState))
           </div>
         </section>
       </section>
+
+      <ConversationListPage v-else-if="activePage === 'calls'" />
 
       <section v-else class="placeholder-page" :aria-labelledby="`${activePage}-title`">
         <div class="placeholder-card">
