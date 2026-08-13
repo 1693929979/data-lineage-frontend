@@ -206,7 +206,6 @@ onBeforeUnmount(() => window.removeEventListener('popstate', handlePopState))
       <section v-if="activePage === 'lineage'" class="lineage-page" aria-labelledby="workspace-title">
         <div class="page-heading">
           <div>
-            <p class="eyebrow">SERVICE JOURNEY · FIELD MAP</p>
             <h1 id="workspace-title">会话服务链路</h1>
             <p>字段结构、展示条件与关联关系总览</p>
           </div>

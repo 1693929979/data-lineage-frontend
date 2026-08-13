@@ -17,3 +17,10 @@ test('centers the selected graph node at its current zoom', () => {
     { x: 200, y: 130 },
   )
 })
+
+test('keeps the current zoom while centering an offset node', () => {
+  assert.deepEqual(
+    centerJourneyNode({ width: 900, height: 540 }, { x: 810, y: 250, width: 220, height: 112 }, 0.75),
+    { x: -240, y: 40.5 },
+  )
+})

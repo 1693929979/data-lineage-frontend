@@ -6,10 +6,12 @@ import {
   buildConversationJourney,
   formatFieldValue,
 } from '../data/conversationJourney'
+import { centerJourneyNode, resolveDetailView } from '../utils/journeyCanvas'
 
 const pageSize = 10
 const listPanelRef = ref(null)
 const detailPanelRef = ref(null)
+const canvasPanelRef = ref(null)
 const canvasViewportRef = ref(null)
 
 const listItems = ref([])
@@ -24,11 +26,12 @@ const searchEmptyWithDetail = ref(false)
 const detail = ref(null)
 const detailLoading = ref(false)
 const detailError = ref('')
-const detailView = ref('canvas')
+const detailView = ref('fields')
 const selectedNodeId = ref('session')
 const journeyZoom = ref(0.72)
 const journeyPan = reactive({ x: 14, y: 16 })
 const canvasDragging = ref(false)
+const isCanvasFullscreen = ref(false)
 const dragStart = reactive({ x: 0, y: 0, panX: 0, panY: 0 })
 
 let latestDetailRequest = 0
@@ -54,7 +57,7 @@ function syncUrl() {
   if (page.value > 1) params.set('page', String(page.value))
   if (committedKeyword.value) params.set('keyword', committedKeyword.value)
   if (selectedCallid.value) params.set('selected', selectedCallid.value)
-  if (detailView.value !== 'canvas') params.set('view', detailView.value)
+  if (detailView.value === 'canvas') params.set('view', detailView.value)
   const query = params.toString()
   window.history.replaceState({}, '', `/calls${query ? `?${query}` : ''}`)
 }
@@ -65,7 +68,7 @@ function readUrlState() {
   page.value = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1
   committedKeyword.value = params.get('keyword')?.trim() ?? ''
   keywordInput.value = committedKeyword.value
-  detailView.value = params.get('view') === 'fields' ? 'fields' : 'canvas'
+  detailView.value = resolveDetailView(params.get('view'))
   return params.get('selected')?.trim() ?? ''
 }
 
@@ -87,7 +90,7 @@ async function loadList({ selectedFromUrl = '', selectFirstItem = false, preserv
     }
 
     if (selectedFromUrl && result.items.some((item) => item.callid === selectedFromUrl)) {
-      await selectConversation(selectedFromUrl, { animate: false, toggle: false })
+      await selectConversation(selectedFromUrl, { animate: false, toggle: false, preserveDetailView: true })
     } else if (selectFirstItem && result.items[0]) {
       await selectConversation(result.items[0].callid, { animate: false, toggle: false })
     } else if (preserveDetailOnEmpty && !result.items.length) {
@@ -131,7 +134,7 @@ function animateFirstSelection(firstRect) {
   }
 }
 
-async function selectConversation(callid, { animate = true, toggle = true } = {}) {
+async function selectConversation(callid, { animate = true, toggle = true, preserveDetailView = false } = {}) {
   if (toggle && callid === selectedCallid.value) {
     closeDetail()
     return
@@ -140,6 +143,7 @@ async function selectConversation(callid, { animate = true, toggle = true } = {}
   const wasSelected = hasSelection.value
   const firstRect = !wasSelected && animate ? listPanelRef.value?.getBoundingClientRect() : null
   selectedCallid.value = callid
+  if (!preserveDetailView) detailView.value = 'fields'
   searchEmptyWithDetail.value = false
   detail.value = null
   detailError.value = ''
@@ -181,7 +185,7 @@ async function submitSearch() {
   const keepDetailLayout = hasSelection.value
   committedKeyword.value = keywordInput.value.trim()
   page.value = 1
-  if (keepDetailLayout) detailView.value = 'canvas'
+  if (keepDetailLayout) detailView.value = 'fields'
   closeDetail()
   await loadList({
     selectFirstItem: keepDetailLayout,
@@ -201,15 +205,15 @@ async function changePage(nextPage) {
   if (nextPage < 1 || nextPage > totalPages.value || nextPage === page.value) return
   const keepDetailOpen = hasSelection.value
   page.value = nextPage
-  if (keepDetailOpen) detailView.value = 'canvas'
+  if (keepDetailOpen) detailView.value = 'fields'
   closeDetail()
   await loadList({ selectFirstItem: keepDetailOpen })
 }
 
 function setDetailView(view) {
-  detailView.value = view
+  detailView.value = resolveDetailView(view)
   syncUrl()
-  if (view === 'canvas') nextTick(fitJourneyCanvas)
+  if (detailView.value === 'canvas') nextTick(fitJourneyCanvas)
 }
 
 function format(value, formatName) {
@@ -245,6 +249,36 @@ function fitJourneyCanvas() {
   journeyPan.y = Math.max(14, (viewport.clientHeight - graph.height * journeyZoom.value) / 2)
 }
 
+function focusCurrentJourneyNode() {
+  const viewport = canvasViewportRef.value
+  const node = selectedJourneyNode.value
+  if (!viewport || !node) return
+  Object.assign(journeyPan, centerJourneyNode(
+    { width: viewport.clientWidth, height: viewport.clientHeight }, node, journeyZoom.value,
+  ))
+}
+
+function resetJourneyCanvas() {
+  fitJourneyCanvas()
+}
+
+function handleFullscreenChange() {
+  isCanvasFullscreen.value = document.fullscreenElement === canvasPanelRef.value
+  requestAnimationFrame(fitJourneyCanvas)
+}
+
+function toggleJourneyFullscreen() {
+  const panel = canvasPanelRef.value
+  if (!panel) return
+
+  if (document.fullscreenElement === panel) {
+    document.exitFullscreen?.().catch(() => {})
+    return
+  }
+
+  panel.requestFullscreen?.().catch(() => {})
+}
+
 function startCanvasDrag(event) {
   if (event.button !== 0) return
   canvasDragging.value = true
@@ -269,11 +303,13 @@ function handleCanvasWheel(event) {
 }
 
 onMounted(async () => {
+  document.addEventListener('fullscreenchange', handleFullscreenChange)
   const selectedFromUrl = readUrlState()
   await loadList({ selectedFromUrl })
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('fullscreenchange', handleFullscreenChange)
   listAnimation?.cancel()
   detailAnimation?.cancel()
 })
@@ -283,13 +319,8 @@ onBeforeUnmount(() => {
   <section class="calls-page" aria-labelledby="calls-page-title">
     <div class="calls-page-heading">
       <div>
-        <p class="eyebrow">CONVERSATIONS · SERVICE JOURNEY</p>
         <h1 id="calls-page-title">会话列表</h1>
         <p>从会话编号定位服务链路，并查看真实字段数据</p>
-      </div>
-      <div class="calls-page-note">
-        <span class="notice-dot" aria-hidden="true"></span>
-        Mock API 已连接
       </div>
     </div>
 
@@ -297,7 +328,6 @@ onBeforeUnmount(() => {
       <aside ref="listPanelRef" class="calls-list-panel" aria-labelledby="conversation-list-title">
         <header class="calls-list-header">
           <div>
-            <p>CONVERSATION INDEX</p>
             <h2 id="conversation-list-title">会话编号</h2>
           </div>
           <span>{{ resultSummary }}</span>
@@ -346,7 +376,7 @@ onBeforeUnmount(() => {
           >
             <span class="callid-index">{{ String((page - 1) * pageSize + index + 1).padStart(2, '0') }}</span>
             <code>{{ item.callid }}</code>
-            <span class="callid-status">{{ selectedCallid === item.callid ? '查看中' : '查看详情' }}</span>
+            <span v-if="selectedCallid === item.callid" class="callid-status">已打开</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="m9 5 7 7-7 7" />
             </svg>
@@ -373,7 +403,6 @@ onBeforeUnmount(() => {
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
             </button>
             <div v-if="hasSelection">
-              <p>SELECTED CONVERSATION</p>
               <h2 :id="`detail-title-${selectedCallid}`">{{ selectedCallid }}</h2>
             </div>
             <div v-else>
@@ -393,10 +422,13 @@ onBeforeUnmount(() => {
                 字段明细
               </button>
             </div>
-            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button" type="button" @click="fitJourneyCanvas">
+            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-fit-button" type="button" @click="fitJourneyCanvas">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5" /><path d="m3 8 6-5M21 8l-6-5M3 16l6 5M21 16l-6 5" /></svg>
               适配画布
             </button>
+            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-focus-button" type="button" @click="focusCurrentJourneyNode">聚焦当前节点</button>
+            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-reset-button" type="button" @click="resetJourneyCanvas">重置视图</button>
+            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-fullscreen-button" type="button" @click="toggleJourneyFullscreen">{{ isCanvasFullscreen ? '退出全屏' : '全屏查看' }}</button>
           </div>
         </header>
 
@@ -435,7 +467,7 @@ onBeforeUnmount(() => {
 
         <template v-else-if="detail">
           <div v-if="detailView === 'canvas'" class="journey-detail-layout">
-            <section class="actual-canvas-panel" aria-labelledby="actual-canvas-title">
+            <section ref="canvasPanelRef" class="actual-canvas-panel" :class="{ 'is-fullscreen': isCanvasFullscreen }" aria-labelledby="actual-canvas-title">
               <div class="actual-canvas-heading">
                 <div>
                   <h3 id="actual-canvas-title">服务链路画布</h3>
