@@ -2,7 +2,6 @@ const field = (name, path, description = '') => ({ name, path, description })
 
 export const navigationItems = [
   { id: 'lineage', label: '数据血缘', path: '/lineage', description: '查看会话服务链路的字段结构、展示条件与关联关系。' },
-  { id: 'analytics', label: '可视分析', path: '/analytics', description: '运营与服务数据的可视化分析将在后续需求确认后提供。' },
   { id: 'calls', label: '会话列表', path: '/calls', description: '按页浏览 callid 的会话列表将在后续需求确认后提供。' },
   { id: 'query', label: '会话查询', path: '/calls/query', description: '按 callid 查询单条会话详情将在后续需求确认后提供。' },
 ]
