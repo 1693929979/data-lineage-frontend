@@ -1,8 +1,9 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { lineageEdges, lineageNodes, navigationItems } from './data/callJourneySchema'
 import ConversationListPage from './components/ConversationListPage.vue'
 import ConversationQueryPage from './components/ConversationQueryPage.vue'
+import { playCanvasEntrance } from './utils/canvasEntrance'
 
 const routePage = () => navigationItems.find((item) => item.path === window.location.pathname)?.id || 'lineage'
 
@@ -12,6 +13,7 @@ const searchTerm = ref('')
 const displayMode = ref('overview')
 const zoom = ref(0.78)
 const pan = reactive({ x: 12, y: 14 })
+const canvasPanel = ref(null)
 const canvasViewport = ref(null)
 const dragging = ref(false)
 const dragStart = reactive({ x: 0, y: 0, panX: 0, panY: 0 })
@@ -20,6 +22,8 @@ const expanded = reactive({
   transfer: true,
   agent: true,
 })
+
+let canvasEntrance
 
 const nodeById = computed(() => Object.fromEntries(lineageNodes.map((node) => [node.id, node])))
 const expansionState = computed(() => ({
@@ -75,13 +79,33 @@ const directoryNodes = computed(() => lineageNodes.filter((node) => ['session', 
 const graphTransform = computed(() => `translate(${pan.x}px, ${pan.y}px) scale(${zoom.value})`)
 
 function navigate(item) {
+  const canvasWillAppear = item.id === 'lineage' && activePage.value !== 'lineage'
   if (window.location.pathname !== item.path) window.history.pushState({}, '', item.path)
   activePage.value = item.id
-  if (item.id === 'lineage') requestAnimationFrame(fitCanvas)
+  if (canvasWillAppear) prepareLineageCanvasEntrance()
+  else if (item.id !== 'lineage') canvasEntrance?.cancel()
 }
 
 function handlePopState() {
-  activePage.value = routePage()
+  const nextPage = routePage()
+  const canvasWillAppear = nextPage === 'lineage' && activePage.value !== 'lineage'
+  activePage.value = nextPage
+  if (canvasWillAppear) prepareLineageCanvasEntrance()
+  else if (nextPage !== 'lineage') canvasEntrance?.cancel()
+}
+
+function playLineageCanvasEntrance() {
+  canvasEntrance?.cancel()
+  canvasEntrance = playCanvasEntrance(canvasPanel.value)
+}
+
+function prepareLineageCanvasEntrance() {
+  nextTick(() => {
+    requestAnimationFrame(() => {
+      fitCanvas()
+      playLineageCanvasEntrance()
+    })
+  })
 }
 
 function expandAncestors(nodeId) {
@@ -93,6 +117,7 @@ function expandAncestors(nodeId) {
 }
 
 function focusNode(nodeId, moveCanvas = true) {
+  canvasEntrance?.finish()
   expandAncestors(nodeId)
   selectedId.value = nodeId
 
@@ -113,6 +138,7 @@ function setDisplayMode(mode) {
 }
 
 function updateZoom(delta) {
+  canvasEntrance?.finish()
   zoom.value = Math.min(1.2, Math.max(0.54, Number((zoom.value + delta).toFixed(2))))
 }
 
@@ -130,8 +156,14 @@ function fitCanvas() {
   pan.y = Math.max(12, (viewport.clientHeight - 745 * zoom.value) / 2)
 }
 
+function fitCanvasFromControl() {
+  canvasEntrance?.finish()
+  fitCanvas()
+}
+
 function startDrag(event) {
   if (event.button !== 0) return
+  canvasEntrance?.finish()
   dragging.value = true
   dragStart.x = event.clientX
   dragStart.y = event.clientY
@@ -165,10 +197,16 @@ function edgeState(edge) {
 
 onMounted(() => {
   window.addEventListener('popstate', handlePopState)
-  requestAnimationFrame(fitCanvas)
+  requestAnimationFrame(() => {
+    fitCanvas()
+    playLineageCanvasEntrance()
+  })
 })
 
-onBeforeUnmount(() => window.removeEventListener('popstate', handlePopState))
+onBeforeUnmount(() => {
+  window.removeEventListener('popstate', handlePopState)
+  canvasEntrance?.cancel()
+})
 </script>
 
 <template>
@@ -246,7 +284,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', handlePopState))
                 <button type="button" :class="{ active: displayMode === 'fields' }" @click="setDisplayMode('fields')">字段全览</button>
               </div>
 
-              <button class="toolbar-button" type="button" @click="fitCanvas">
+              <button class="toolbar-button" type="button" @click="fitCanvasFromControl">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                   <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5" />
                   <path d="m3 8 6-5M21 8l-6-5M3 16l6 5M21 16l-6 5" />
@@ -290,7 +328,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', handlePopState))
               </div>
             </aside>
 
-            <section class="canvas-panel" aria-labelledby="canvas-title">
+            <section ref="canvasPanel" class="canvas-panel" aria-labelledby="canvas-title">
               <div class="canvas-heading">
                 <div>
                   <h2 id="canvas-title">服务链路画布</h2>
@@ -377,7 +415,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', handlePopState))
                   <div class="minimap-shape queue"></div>
                   <div class="minimap-shape agent"></div>
                   <div class="minimap-shape handoff"></div>
-                  <button type="button" aria-label="将缩略图适配到画布" @click="fitCanvas"></button>
+                  <button type="button" aria-label="将缩略图适配到画布" @click="fitCanvasFromControl"></button>
                 </div>
 
                 <div v-if="searchHasNoResult" class="search-empty" role="status">

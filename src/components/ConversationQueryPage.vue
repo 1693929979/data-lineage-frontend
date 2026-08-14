@@ -6,6 +6,7 @@ import {
   buildConversationJourney,
   formatFieldValue,
 } from '../data/conversationJourney'
+import { playCanvasEntrance } from '../utils/canvasEntrance'
 import { centerJourneyNode, resolveDetailView } from '../utils/journeyCanvas'
 
 const queryInput = ref('')
@@ -31,6 +32,7 @@ const dragStart = reactive({ x: 0, y: 0, panX: 0, panY: 0 })
 
 let latestQueryRequest = 0
 let latestDetailRequest = 0
+let canvasEntrance
 
 const hasDetail = computed(() => Boolean(selectedCallid.value))
 const hasMultipleCandidates = computed(() => candidates.value.length > 1)
@@ -66,6 +68,7 @@ function readUrlState() {
 
 function resetDetail({ resetView = false } = {}) {
   latestDetailRequest += 1
+  canvasEntrance?.cancel()
   selectedCallid.value = ''
   detail.value = null
   detailError.value = ''
@@ -139,6 +142,7 @@ function clearQuery() {
 
 async function openConversation(callid, { preserveView = false } = {}) {
   const requestId = ++latestDetailRequest
+  canvasEntrance?.cancel()
   selectedCallid.value = callid
   detail.value = null
   detailError.value = ''
@@ -153,7 +157,10 @@ async function openConversation(callid, { preserveView = false } = {}) {
     if (result.session?.callid !== callid) throw new Error('返回的会话详情与当前选中会话不一致。')
     detail.value = result
     await nextTick()
-    if (detailView.value === 'canvas') fitJourneyCanvas()
+    if (detailView.value === 'canvas') {
+      fitJourneyCanvas()
+      requestAnimationFrame(playJourneyCanvasEntrance)
+    }
   } catch (error) {
     if (requestId !== latestDetailRequest) return
     detailError.value = error?.message || '会话详情加载失败，请重试。'
@@ -168,9 +175,15 @@ function closeDetail() {
 }
 
 function setDetailView(view) {
+  const canvasWillAppear = detailView.value !== 'canvas' && resolveDetailView(view) === 'canvas'
   detailView.value = resolveDetailView(view)
   syncUrl()
-  if (detailView.value === 'canvas') nextTick(fitJourneyCanvas)
+  if (detailView.value === 'canvas') {
+    nextTick(() => {
+      fitJourneyCanvas()
+      if (canvasWillAppear) requestAnimationFrame(playJourneyCanvasEntrance)
+    })
+  } else canvasEntrance?.cancel()
 }
 
 function format(value, formatName) {
@@ -178,7 +191,13 @@ function format(value, formatName) {
 }
 
 function selectJourneyNode(nodeId) {
+  canvasEntrance?.finish()
   selectedNodeId.value = nodeId
+}
+
+function playJourneyCanvasEntrance() {
+  canvasEntrance?.cancel()
+  canvasEntrance = playCanvasEntrance(canvasPanelRef.value)
 }
 
 function edgeClass(edge) {
@@ -191,6 +210,7 @@ function edgeClass(edge) {
 }
 
 function updateJourneyZoom(delta) {
+  canvasEntrance?.finish()
   journeyZoom.value = Math.max(0.45, Math.min(1.15, Number((journeyZoom.value + delta).toFixed(2))))
 }
 
@@ -206,7 +226,13 @@ function fitJourneyCanvas() {
   journeyPan.y = Math.max(14, (viewport.clientHeight - graph.height * journeyZoom.value) / 2)
 }
 
+function fitJourneyCanvasFromControl() {
+  canvasEntrance?.finish()
+  fitJourneyCanvas()
+}
+
 function focusCurrentJourneyNode() {
+  canvasEntrance?.finish()
   const viewport = canvasViewportRef.value
   const node = selectedJourneyNode.value
   if (!viewport || !node) return
@@ -230,6 +256,7 @@ function handleFullscreenChange() {
 
 function toggleJourneyFullscreen() {
   if (!fullscreenAvailable.value) return
+  canvasEntrance?.finish()
   const panel = canvasPanelRef.value
   if (!panel) return
   if (document.fullscreenElement === panel) {
@@ -241,6 +268,7 @@ function toggleJourneyFullscreen() {
 
 function startCanvasDrag(event) {
   if (event.button !== 0) return
+  canvasEntrance?.finish()
   canvasDragging.value = true
   dragStart.x = event.clientX
   dragStart.y = event.clientY
@@ -271,6 +299,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
+  canvasEntrance?.cancel()
 })
 </script>
 
@@ -396,7 +425,7 @@ onBeforeUnmount(() => {
                 </button>
               </div>
               <template v-if="detailView === 'canvas' && detail">
-                <button class="query-action-button" type="button" @click="fitJourneyCanvas">适配画布</button>
+                <button class="query-action-button" type="button" @click="fitJourneyCanvasFromControl">适配画布</button>
                 <button class="query-action-button" type="button" @click="focusCurrentJourneyNode">聚焦节点</button>
                 <button class="query-action-button query-fullscreen-button" type="button" :disabled="!fullscreenAvailable" @click="toggleJourneyFullscreen">{{ fullscreenAvailable ? '全屏查看' : '全屏不可用' }}</button>
               </template>

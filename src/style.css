@@ -3600,6 +3600,72 @@ body {
   }
 }
 
+/* Canvas entrance: each element stays fast while the hierarchy unfolds over 600ms. */
+.canvas-panel.is-canvas-entering,
+.actual-canvas-panel.is-canvas-entering {
+  animation: canvasPanelEnter var(--canvas-panel-duration) var(--canvas-entrance-ease) both;
+}
+
+.is-canvas-entering .lineage-edges,
+.is-canvas-entering .actual-journey-edges {
+  animation: canvasEdgeEnter var(--canvas-edge-duration) var(--canvas-entrance-ease) var(--canvas-edge-delay) both;
+}
+
+.is-canvas-entering .lineage-node,
+.is-canvas-entering .actual-journey-node {
+  animation: canvasNodeEnter var(--canvas-node-duration) var(--canvas-entrance-ease) var(--canvas-enter-delay, 0ms) both;
+}
+
+@keyframes canvasPanelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes canvasEdgeEnter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes canvasNodeEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes canvasFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas-panel.is-canvas-entering,
+  .actual-canvas-panel.is-canvas-entering {
+    animation-name: canvasFadeIn !important;
+    animation-duration: var(--canvas-reduced-motion-duration) !important;
+    animation-timing-function: var(--canvas-entrance-ease) !important;
+  }
+
+  .is-canvas-entering .lineage-edges,
+  .is-canvas-entering .actual-journey-edges,
+  .is-canvas-entering .lineage-node,
+  .is-canvas-entering .actual-journey-node {
+    animation: none !important;
+  }
+}
+
 /* Single-conversation diagnostics workspace */
 .query-page {
   min-height: calc(100vh - 72px);

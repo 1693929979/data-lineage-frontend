@@ -6,6 +6,7 @@ import {
   buildConversationJourney,
   formatFieldValue,
 } from '../data/conversationJourney'
+import { playCanvasEntrance } from '../utils/canvasEntrance'
 import { centerJourneyNode, resolveDetailView } from '../utils/journeyCanvas'
 
 const pageSize = 10
@@ -38,6 +39,7 @@ const dragStart = reactive({ x: 0, y: 0, panX: 0, panY: 0 })
 let latestDetailRequest = 0
 let listAnimation
 let detailAnimation
+let canvasEntrance
 
 const hasSelection = computed(() => Boolean(selectedCallid.value))
 const hasDetailLayout = computed(() => hasSelection.value || searchEmptyWithDetail.value)
@@ -143,6 +145,7 @@ async function selectConversation(callid, { animate = true, toggle = true, prese
 
   const wasSelected = hasSelection.value
   const firstRect = !wasSelected && animate ? listPanelRef.value?.getBoundingClientRect() : null
+  canvasEntrance?.cancel()
   selectedCallid.value = callid
   if (!preserveDetailView) detailView.value = 'canvas'
   searchEmptyWithDetail.value = false
@@ -162,7 +165,10 @@ async function selectConversation(callid, { animate = true, toggle = true, prese
     if (result.session?.callid !== callid) throw new Error('返回的会话详情与当前选中会话不一致。')
     detail.value = result
     await nextTick()
-    if (detailView.value === 'canvas') fitJourneyCanvas()
+    if (detailView.value === 'canvas') {
+      fitJourneyCanvas()
+      requestAnimationFrame(playJourneyCanvasEntrance)
+    }
   } catch (error) {
     if (requestId !== latestDetailRequest) return
     detailError.value = error?.message || '会话详情加载失败，请重试。'
@@ -173,6 +179,7 @@ async function selectConversation(callid, { animate = true, toggle = true, prese
 
 function closeDetail() {
   latestDetailRequest += 1
+  canvasEntrance?.cancel()
   selectedCallid.value = ''
   searchEmptyWithDetail.value = false
   detail.value = null
@@ -212,9 +219,15 @@ async function changePage(nextPage) {
 }
 
 function setDetailView(view) {
+  const canvasWillAppear = detailView.value !== 'canvas' && resolveDetailView(view) === 'canvas'
   detailView.value = resolveDetailView(view)
   syncUrl()
-  if (detailView.value === 'canvas') nextTick(fitJourneyCanvas)
+  if (detailView.value === 'canvas') {
+    nextTick(() => {
+      fitJourneyCanvas()
+      if (canvasWillAppear) requestAnimationFrame(playJourneyCanvasEntrance)
+    })
+  } else canvasEntrance?.cancel()
 }
 
 function format(value, formatName) {
@@ -222,7 +235,13 @@ function format(value, formatName) {
 }
 
 function selectJourneyNode(nodeId) {
+  canvasEntrance?.finish()
   selectedNodeId.value = nodeId
+}
+
+function playJourneyCanvasEntrance() {
+  canvasEntrance?.cancel()
+  canvasEntrance = playCanvasEntrance(canvasPanelRef.value)
 }
 
 function edgeClass(edge) {
@@ -235,6 +254,7 @@ function edgeClass(edge) {
 }
 
 function updateJourneyZoom(delta) {
+  canvasEntrance?.finish()
   journeyZoom.value = Math.max(0.45, Math.min(1.15, Number((journeyZoom.value + delta).toFixed(2))))
 }
 
@@ -250,7 +270,13 @@ function fitJourneyCanvas() {
   journeyPan.y = Math.max(14, (viewport.clientHeight - graph.height * journeyZoom.value) / 2)
 }
 
+function fitJourneyCanvasFromControl() {
+  canvasEntrance?.finish()
+  fitJourneyCanvas()
+}
+
 function focusCurrentJourneyNode() {
+  canvasEntrance?.finish()
   const viewport = canvasViewportRef.value
   const node = selectedJourneyNode.value
   if (!viewport || !node) return
@@ -260,6 +286,7 @@ function focusCurrentJourneyNode() {
 }
 
 function resetJourneyCanvas() {
+  canvasEntrance?.finish()
   fitJourneyCanvas()
 }
 
@@ -278,6 +305,7 @@ function handleFullscreenChange() {
 
 function toggleJourneyFullscreen() {
   if (!fullscreenAvailable.value) return
+  canvasEntrance?.finish()
 
   const panel = canvasPanelRef.value
   if (!panel) return
@@ -292,6 +320,7 @@ function toggleJourneyFullscreen() {
 
 function startCanvasDrag(event) {
   if (event.button !== 0) return
+  canvasEntrance?.finish()
   canvasDragging.value = true
   dragStart.x = event.clientX
   dragStart.y = event.clientY
@@ -324,6 +353,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
   listAnimation?.cancel()
   detailAnimation?.cancel()
+  canvasEntrance?.cancel()
 })
 </script>
 
@@ -434,7 +464,7 @@ onBeforeUnmount(() => {
                 字段明细
               </button>
             </div>
-            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-fit-button" type="button" @click="fitJourneyCanvas">
+            <button v-if="detailView === 'canvas' && detail" class="detail-fit-button journey-fit-button" type="button" @click="fitJourneyCanvasFromControl">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5" /><path d="m3 8 6-5M21 8l-6-5M3 16l6 5M21 16l-6 5" /></svg>
               适配画布
             </button>
