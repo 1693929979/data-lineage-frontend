@@ -323,7 +323,7 @@ onBeforeUnmount(() => window.removeEventListener('popstate', handlePopState))
                     </defs>
                     <g v-for="edge in visibleEdges" :key="edge.id" :class="['edge', edgeState(edge)]">
                       <path :d="edge.d" marker-end="url(#arrow)" />
-                      <text v-if="edge.label" :x="edge.id === 'condition-to-not-transfer' ? 392 : edge.id === 'condition-to-transfer' ? 398 : edge.id === 'abandon-to-end' ? 1015 : edge.id === 'abandon-to-connected' ? 997 : edge.id === 'connected-to-agent' ? 914 : 1167" :y="edge.id === 'condition-to-not-transfer' ? 250 : edge.id === 'condition-to-transfer' ? 350 : edge.id === 'abandon-to-end' ? 132 : edge.id === 'abandon-to-connected' ? 280 : edge.id === 'connected-to-agent' ? 420 : 500">{{ edge.label }}</text>
+                      <text v-if="edge.label" :x="edge.labelX" :y="edge.labelY" :text-anchor="edge.labelAnchor">{{ edge.label }}</text>
                     </g>
                   </svg>
 

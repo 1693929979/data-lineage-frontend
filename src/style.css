@@ -641,7 +641,7 @@ a:focus-visible {
 .edge path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.5;
+  stroke-width: 1.8;
   vector-effect: non-scaling-stroke;
 }
 
@@ -650,6 +650,11 @@ a:focus-visible {
   font-family: "Microsoft YaHei", sans-serif;
   font-size: 11px;
   font-weight: 600;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: #f8fafc;
+  stroke-linejoin: round;
+  stroke-width: 5px;
 }
 
 .edge.is-related {
@@ -665,7 +670,7 @@ a:focus-visible {
 }
 
 .edge.is-active path {
-  stroke-width: 2.2;
+  stroke-width: 2.5;
 }
 
 .node-wrapper {
@@ -676,11 +681,11 @@ a:focus-visible {
   position: relative;
   display: flex;
   width: 210px;
-  min-height: 118px;
+  height: 118px;
   flex-direction: column;
   gap: 7px;
   overflow: hidden;
-  border: 1px solid #c5d4e5;
+  border: 1.5px solid #c5d4e5;
   border-radius: 8px;
   padding: 12px;
   background: #fff;
@@ -795,7 +800,7 @@ a:focus-visible {
 
 .node-session {
   width: 220px;
-  min-height: 132px;
+  height: 132px;
   border-color: #7ea6d1;
 }
 
@@ -851,7 +856,7 @@ a:focus-visible {
 .node-condition {
   display: grid;
   width: 90px;
-  min-height: 90px;
+  height: 90px;
   place-content: center;
   gap: 5px;
   overflow: visible;
@@ -897,7 +902,7 @@ a:focus-visible {
 
 .node-end {
   width: 150px;
-  min-height: 76px;
+  height: 76px;
   justify-content: center;
   border-color: #c6d0dc;
   border-radius: 38px;
@@ -914,7 +919,7 @@ a:focus-visible {
 
 .node-related {
   width: 150px;
-  min-height: 105px;
+  height: 105px;
   border-style: dashed;
   border-color: #a886c0;
   background: #fbf8fd;
@@ -1991,7 +1996,7 @@ a:focus-visible {
 .actual-journey-edge path {
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.6;
+  stroke-width: 1.9;
   vector-effect: non-scaling-stroke;
 }
 
@@ -2000,6 +2005,11 @@ a:focus-visible {
   font-family: "Microsoft YaHei", sans-serif;
   font-size: 11px;
   font-weight: 700;
+  dominant-baseline: middle;
+  paint-order: stroke;
+  stroke: #f8fafc;
+  stroke-linejoin: round;
+  stroke-width: 5px;
 }
 
 .actual-journey-edge.is-related {
@@ -2027,7 +2037,7 @@ a:focus-visible {
 }
 
 .actual-journey-edge.is-active path {
-  stroke-width: 2.3;
+  stroke-width: 2.6;
 }
 
 .actual-journey-node {
@@ -2036,7 +2046,7 @@ a:focus-visible {
   flex-direction: column;
   gap: 6px;
   overflow: hidden;
-  border: 1px solid #bed0e2;
+  border: 1.5px solid #bed0e2;
   border-radius: 8px;
   padding: 10px 11px;
   background: #fff;

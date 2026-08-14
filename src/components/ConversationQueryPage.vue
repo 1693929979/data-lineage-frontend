@@ -278,7 +278,6 @@ onBeforeUnmount(() => {
   <section class="query-page" aria-labelledby="query-page-title">
     <div class="query-page-heading">
       <div>
-        <p>CONVERSATION DIAGNOSTICS</p>
         <h1 id="query-page-title">会话查询</h1>
         <span>直接定位单条会话，并核查完整服务链路与字段数据</span>
       </div>
@@ -451,7 +450,7 @@ onBeforeUnmount(() => {
                       <defs><marker id="query-journey-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="currentColor" /></marker></defs>
                       <g v-for="edge in journey.edges" :key="edge.id" :class="['actual-journey-edge', edgeClass(edge)]">
                         <path :d="edge.d" marker-end="url(#query-journey-arrow)" />
-                        <text v-if="edge.label" :x="edge.d.match(/M\s*([\d.]+)\s*([\d.]+)/)?.[1] || 0" :y="(Number(edge.d.match(/M\s*[\d.]+\s*([\d.]+)/)?.[1]) || 0) - 8">{{ edge.label }}</text>
+                        <text v-if="edge.label" :x="edge.labelX" :y="edge.labelY" :text-anchor="edge.labelAnchor">{{ edge.label }}</text>
                       </g>
                     </svg>
                     <button
@@ -459,7 +458,7 @@ onBeforeUnmount(() => {
                       :key="node.id"
                       class="actual-journey-node"
                       :class="[`actual-node-${node.type}`, `actual-state-${node.status}`, { selected: selectedNodeId === node.id }]"
-                      :style="{ left: `${node.x}px`, top: `${node.y}px`, width: `${node.width}px`, minHeight: `${node.height}px` }"
+                      :style="{ left: `${node.x}px`, top: `${node.y}px`, width: `${node.width}px`, height: `${node.height}px` }"
                       type="button"
                       :aria-pressed="selectedNodeId === node.id"
                       @pointerdown.stop

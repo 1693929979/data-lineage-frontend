@@ -1,13 +1,15 @@
+import { createOrthogonalEdge } from '../utils/canvasGeometry.js'
+
 const asArray = (value) => (Array.isArray(value) ? value : [])
 
 const nodeDimensions = {
-  session: { width: 232, height: 122 },
-  transfer: { width: 210, height: 102 },
-  queue: { width: 210, height: 116 },
-  agent: { width: 220, height: 112 },
-  event: { width: 184, height: 84 },
-  terminal: { width: 168, height: 68 },
-  ghost: { width: 172, height: 76 },
+  session: { width: 232, height: 130 },
+  transfer: { width: 210, height: 110 },
+  queue: { width: 210, height: 120 },
+  agent: { width: 220, height: 120 },
+  event: { width: 184, height: 92 },
+  terminal: { width: 168, height: 102 },
+  ghost: { width: 172, height: 112 },
 }
 
 const pathField = (label, path, value, format = 'text') => ({ label, path, value, format })
@@ -43,21 +45,17 @@ function createNode({ id, type, title, meta, status = 'active', x, y, fields = [
 }
 
 function flowEdge(id, source, target, sourceNode, targetNode, kind = 'flow', label = '') {
-  const fromX = sourceNode.x + sourceNode.width
-  const fromY = sourceNode.y + sourceNode.height / 2
-  const toX = targetNode.x
-  const toY = targetNode.y + targetNode.height / 2
-  const bend = Math.round((fromX + toX) / 2)
-  const direction = toX >= fromX ? 1 : -1
-  const middleX = direction === 1 ? Math.max(fromX + 22, bend) : Math.min(fromX - 22, bend)
-
   return {
     id,
     source,
     target,
-    kind,
-    label,
-    d: `M ${fromX} ${fromY} H ${middleX} V ${toY} H ${toX}`,
+    ...createOrthogonalEdge({
+      id,
+      source: sourceNode,
+      target: targetNode,
+      kind,
+      label,
+    }),
   }
 }
 
@@ -152,6 +150,7 @@ export function buildConversationJourney(detail) {
   nodes.push(sessionNode)
 
   if (!transfers.length) {
+    const noTransferCenterY = 330
     const terminal = createNode({
       id: 'terminal:no-transfer',
       type: 'terminal',
@@ -159,7 +158,7 @@ export function buildConversationJourney(detail) {
       meta: '链路在基础会话结束',
       status: 'terminal',
       x: 330,
-      y: 278,
+      y: noTransferCenterY - nodeDimensions.terminal.height / 2,
       fields: [pathField('转人工时间', 'session.transfer_datetime', session.transfer_datetime, 'timestamp')],
       notice: '当前会话未进入人工服务。',
     })
@@ -170,7 +169,7 @@ export function buildConversationJourney(detail) {
       meta: '未触发',
       status: 'inactive',
       x: 585,
-      y: 274,
+      y: noTransferCenterY - nodeDimensions.ghost.height / 2,
       notice: '无转人工记录。',
     })
     const agentGhost = createNode({
@@ -180,7 +179,7 @@ export function buildConversationJourney(detail) {
       meta: '未触发',
       status: 'inactive',
       x: 822,
-      y: 274,
+      y: noTransferCenterY - nodeDimensions.ghost.height / 2,
       notice: '未生成坐席服务。',
     })
     const eventGhost = createNode({
@@ -190,7 +189,7 @@ export function buildConversationJourney(detail) {
       meta: '未触发',
       status: 'inactive',
       x: 1056,
-      y: 274,
+      y: noTransferCenterY - nodeDimensions.ghost.height / 2,
       notice: '无后续服务事件。',
     })
     nodes.push(terminal, transferGhost, agentGhost, eventGhost)
@@ -210,6 +209,7 @@ export function buildConversationJourney(detail) {
         y: baseY,
         fields: transferFields(transfer),
       })
+      const laneCenterY = transferNode.y + transferNode.height / 2
       const queue = transfer.queue ?? {}
       const queueNode = createNode({
         id: `queue:${transfer.transfer_id}`,
@@ -217,7 +217,7 @@ export function buildConversationJourney(detail) {
         title: '排队轨迹',
         meta: queue.queue_name || '技能队列',
         x: 550,
-        y: baseY - 8,
+        y: laneCenterY - nodeDimensions.queue.height / 2,
         fields: queueFields(queue),
       })
       nodes.push(transferNode, queueNode)
@@ -236,7 +236,7 @@ export function buildConversationJourney(detail) {
           meta: '等待放弃',
           status: 'abandoned',
           x: 810,
-          y: baseY + 15,
+          y: laneCenterY - nodeDimensions.terminal.height / 2,
           fields: [
             pathField('是否等待放弃', 'queue.abandon_flag', queue.abandon_flag, 'boolean'),
             pathField('放弃原因', 'queue.release_reason', queue.release_reason),
@@ -250,7 +250,7 @@ export function buildConversationJourney(detail) {
           meta: '未生成',
           status: 'inactive',
           x: 1050,
-          y: baseY + 9,
+          y: laneCenterY - nodeDimensions.ghost.height / 2,
           notice: '等待放弃后不展示坐席、转接或咨询。',
         })
         nodes.push(endNode, ghost)
@@ -268,7 +268,7 @@ export function buildConversationJourney(detail) {
           meta: '保留排队轨迹',
           status: 'pending',
           x: 810,
-          y: baseY + 15,
+          y: laneCenterY - nodeDimensions.terminal.height / 2,
           fields: [pathField('是否等待放弃', 'queue.abandon_flag', queue.abandon_flag, 'boolean')],
           notice: '未放弃，但当前无坐席服务记录。',
         })
@@ -279,7 +279,7 @@ export function buildConversationJourney(detail) {
           meta: '暂不展示',
           status: 'inactive',
           x: 1050,
-          y: baseY + 9,
+          y: laneCenterY - nodeDimensions.ghost.height / 2,
           notice: '尚未确认接通状态。',
         })
         nodes.push(pendingNode, ghost)
@@ -289,8 +289,9 @@ export function buildConversationJourney(detail) {
         return
       }
 
+      let serviceY = laneCenterY - nodeDimensions.agent.height / 2
+
       services.forEach((service, serviceIndex) => {
-        const serviceY = baseY + serviceIndex * 184
         const serviceNode = createNode({
           id: `call:${service.call_id}`,
           type: 'agent',
@@ -305,6 +306,8 @@ export function buildConversationJourney(detail) {
 
         const handoffs = asArray(service.transfers)
         const consultations = asArray(service.consultations)
+        let handoffBottom = serviceY
+        const handoffStartY = serviceY + (nodeDimensions.agent.height - (handoffs.length ? nodeDimensions.event.height : nodeDimensions.ghost.height)) / 2
 
         if (handoffs.length) {
           handoffs.forEach((event, eventIndex) => {
@@ -314,10 +317,11 @@ export function buildConversationJourney(detail) {
               title: '转接轨迹',
               meta: event.transfer_type || '转接事件',
               x: 1075,
-              y: serviceY + eventIndex * 92,
+              y: handoffStartY + eventIndex * (nodeDimensions.event.height + 16),
               fields: transferEventFields(event),
             })
             nodes.push(eventNode)
+            handoffBottom = Math.max(handoffBottom, eventNode.y + eventNode.height)
             edges.push(flowEdge(`call:handoff:${service.call_id}:${eventIndex}`, serviceNode.id, eventNode.id, serviceNode, eventNode))
             if (event.related_target_id) {
               relatedLinks.push({
@@ -338,12 +342,16 @@ export function buildConversationJourney(detail) {
             meta: '未发生',
             status: 'inactive',
             x: 1075,
-            y: serviceY,
+            y: handoffStartY,
             notice: '无转接记录。',
           })
           nodes.push(ghost)
+          handoffBottom = ghost.y + ghost.height
           edges.push(flowEdge(`call:ghost-handoff:${service.call_id}`, serviceNode.id, ghost.id, serviceNode, ghost, 'inactive'))
         }
+
+        const consultationY = Math.max(serviceNode.y + serviceNode.height, handoffBottom) + 22
+        let consultationBottom = consultationY
 
         if (consultations.length) {
           consultations.forEach((event, eventIndex) => {
@@ -353,10 +361,11 @@ export function buildConversationJourney(detail) {
               title: '咨询轨迹',
               meta: `${event.interaction_type || '咨询'} #${event.sequence ?? eventIndex + 1}`,
               x: 1075,
-              y: serviceY + 100 + eventIndex * 92,
+              y: consultationY + eventIndex * (nodeDimensions.event.height + 16),
               fields: consultationFields(event),
             })
             nodes.push(eventNode)
+            consultationBottom = Math.max(consultationBottom, eventNode.y + eventNode.height)
             edges.push(flowEdge(`call:consultation:${service.call_id}:${eventIndex}`, serviceNode.id, eventNode.id, serviceNode, eventNode))
           })
         } else {
@@ -367,15 +376,18 @@ export function buildConversationJourney(detail) {
             meta: '未发生',
             status: 'inactive',
             x: 1075,
-            y: serviceY + 100,
+            y: consultationY,
             notice: '无咨询或三方通话记录。',
           })
           nodes.push(ghost)
+          consultationBottom = ghost.y + ghost.height
           edges.push(flowEdge(`call:ghost-consultation:${service.call_id}`, serviceNode.id, ghost.id, serviceNode, ghost, 'inactive'))
         }
+
+        serviceY = Math.max(serviceNode.y + serviceNode.height, handoffBottom, consultationBottom) + 36
       })
 
-      laneY += Math.max(236, services.length * 184 + 94)
+      laneY = serviceY + 58
     })
 
     relatedLinks.forEach((link) => {
@@ -409,7 +421,7 @@ export function buildConversationJourney(detail) {
   return {
     nodes,
     edges,
-    width: 1285,
+    width: Math.max(1285, Math.max(...nodes.map((node) => node.x + node.width)) + 36),
     height: maxY + 72,
   }
 }

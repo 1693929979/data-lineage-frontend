@@ -1,3 +1,5 @@
+import { createOrthogonalEdge, getNodeRect } from '../utils/canvasGeometry.js'
+
 const field = (name, path, description = '') => ({ name, path, description })
 
 export const navigationItems = [
@@ -74,8 +76,8 @@ export const lineageNodes = [
     cardinality: '0..n',
     parentId: 'transfer-condition',
     expandable: true,
-    x: 420,
-    y: 235,
+    x: 445,
+    y: 250,
     preview: ['转人工编号', '触发时间', '多次循环'],
     description: '同一会话可发生多次转人工，按转人工触发时间顺序展示。',
     condition: 'session.transfer_datetime 有值',
@@ -93,8 +95,8 @@ export const lineageNodes = [
     domain: 'session',
     cardinality: '1 条',
     parentId: 'transfer',
-    x: 685,
-    y: 120,
+    x: 705,
+    y: 115,
     preview: ['技能队列', '等待状态', '预约回呼'],
     description: '每条转人工轨迹均对应一条排队轨迹，排队字段必须归属到对应转人工编号。',
     condition: '每条转人工轨迹固定展示',
@@ -116,8 +118,8 @@ export const lineageNodes = [
     domain: 'session',
     cardinality: '条件',
     parentId: 'queue',
-    x: 940,
-    y: 145,
+    x: 970,
+    y: 140,
     preview: ['abandon_flag'],
     description: '用于判断当前转人工是否在排队阶段结束。',
     condition: 'session.abandon_flag',
@@ -135,7 +137,7 @@ export const lineageNodes = [
     domain: '排队轨迹',
     cardinality: '结束',
     parentId: 'abandon-condition',
-    x: 1080,
+    x: 1100,
     y: 80,
     preview: ['释放原因（如有）'],
     description: '等待放弃后，该次转人工的链路止于排队轨迹。',
@@ -151,8 +153,8 @@ export const lineageNodes = [
     domain: '坐席服务',
     cardinality: '条件',
     parentId: 'queue',
-    x: 940,
-    y: 325,
+    x: 970,
+    y: 345,
     preview: ['未放弃后判断'],
     description: '仅在未等待放弃且已接通时，展示坐席服务轨迹。',
     condition: '未放弃且已接通',
@@ -168,8 +170,8 @@ export const lineageNodes = [
     cardinality: '0..n',
     parentId: 'transfer',
     expandable: true,
-    x: 685,
-    y: 450,
+    x: 705,
+    y: 455,
     preview: ['坐席与通话', '业务分类', '服务过程'],
     description: '一次转人工可对应多条坐席服务记录，按通话开始时间顺序展示。',
     condition: '未等待放弃且已接通',
@@ -197,8 +199,8 @@ export const lineageNodes = [
     domain: 'call',
     cardinality: '0..n',
     parentId: 'agent',
-    x: 955,
-    y: 460,
+    x: 965,
+    y: 455,
     preview: ['转接方式', '转接详情', '关联编号'],
     description: '坐席服务中发生的转接事件，通过关联编号连接后续目标。',
     condition: '所属坐席服务中存在转接事件',
@@ -218,7 +220,7 @@ export const lineageNodes = [
     cardinality: '关联',
     parentId: 'handoff',
     x: 1185,
-    y: 450,
+    y: 455,
     preview: ['转人工编号', '或通话编号'],
     description: '转接关联编号可定位至后续的转人工编号或通话编号。',
     condition: '存在转接关联编号',
@@ -233,7 +235,7 @@ export const lineageNodes = [
     domain: 'call',
     cardinality: '0..n',
     parentId: 'agent',
-    x: 955,
+    x: 965,
     y: 620,
     preview: ['咨询次序', '参与坐席', '通话时长'],
     description: '坐席服务过程中的咨询或三方通话子事件，不单独形成主服务链路。',
@@ -249,17 +251,74 @@ export const lineageNodes = [
   },
 ]
 
+const lineageNodeDimensions = {
+  session: { width: 220, height: 132 },
+  transfer: { width: 220, height: 118 },
+  queue: { width: 210, height: 118 },
+  agent: { width: 230, height: 118 },
+  handoff: { width: 200, height: 118 },
+  consultation: { width: 200, height: 118 },
+  condition: { width: 90, height: 90 },
+  end: { width: 150, height: 76 },
+  related: { width: 150, height: 105 },
+}
+
+const conditionVisualSize = Math.round(90 * Math.SQRT2 * 100) / 100
+const conditionVisualOffset = Math.round((conditionVisualSize - 90) / 2 * 100) / 100
+
+export function getLineageNodeBounds(node) {
+  const dimensions = lineageNodeDimensions[node.type]
+
+  if (node.type === 'condition') {
+    return getNodeRect({
+      x: node.x - conditionVisualOffset,
+      y: node.y - conditionVisualOffset,
+      width: conditionVisualSize,
+      height: conditionVisualSize,
+    })
+  }
+
+  return getNodeRect({ x: node.x, y: node.y, ...dimensions })
+}
+
+export const lineageNodeBounds = Object.fromEntries(
+  lineageNodes.map((node) => [node.id, getLineageNodeBounds(node)]),
+)
+
+function lineageEdge({ id, source, target, ...options }) {
+  const sourceBounds = lineageNodeBounds[source]
+  const targetBounds = lineageNodeBounds[target]
+
+  return {
+    source,
+    target,
+    ...createOrthogonalEdge({
+      id,
+      source: sourceBounds,
+      target: targetBounds,
+      ...options,
+    }),
+  }
+}
+
 export const lineageEdges = [
-  { id: 'session-to-transfer-condition', source: 'session', target: 'transfer-condition', d: 'M 250 405 H 300', label: '' },
-  { id: 'condition-to-not-transfer', source: 'transfer-condition', target: 'not-transfer-end', d: 'M 347 365 V 160 H 460', label: '无值' },
-  { id: 'condition-to-transfer', source: 'transfer-condition', target: 'transfer', d: 'M 395 405 H 405 V 305 H 420', label: '有值' },
-  { id: 'transfer-to-queue', source: 'transfer', target: 'queue', d: 'M 640 305 H 660 V 190 H 685', label: '' },
-  { id: 'queue-to-abandon', source: 'queue', target: 'abandon-condition', d: 'M 895 190 H 940', label: '' },
-  { id: 'abandon-to-end', source: 'abandon-condition', target: 'abandon-end', d: 'M 985 145 V 110 H 1080', label: '是' },
-  { id: 'abandon-to-connected', source: 'abandon-condition', target: 'connected-condition', d: 'M 985 235 V 325', label: '否' },
-  { id: 'transfer-to-agent', source: 'transfer', target: 'agent', d: 'M 530 375 H 650 V 520 H 685', label: '' },
-  { id: 'connected-to-agent', source: 'connected-condition', target: 'agent', d: 'M 940 368 H 920 V 520 H 915', label: '已接通' },
-  { id: 'agent-to-handoff', source: 'agent', target: 'handoff', d: 'M 915 520 H 955', label: '' },
-  { id: 'handoff-to-target', source: 'handoff', target: 'related-target', d: 'M 1155 520 H 1185', label: '关联编号', kind: 'related' },
-  { id: 'agent-to-consultation', source: 'agent', target: 'consultation', d: 'M 800 590 V 680 H 955', label: '' },
+  lineageEdge({ id: 'session-to-transfer-condition', source: 'session', target: 'transfer-condition' }),
+  lineageEdge({ id: 'condition-to-not-transfer', source: 'transfer-condition', target: 'not-transfer-end', label: '无值' }),
+  lineageEdge({ id: 'condition-to-transfer', source: 'transfer-condition', target: 'transfer', label: '有值' }),
+  lineageEdge({ id: 'transfer-to-queue', source: 'transfer', target: 'queue' }),
+  lineageEdge({ id: 'queue-to-abandon', source: 'queue', target: 'abandon-condition' }),
+  lineageEdge({ id: 'abandon-to-end', source: 'abandon-condition', target: 'abandon-end', label: '是' }),
+  lineageEdge({
+    id: 'abandon-to-connected',
+    source: 'abandon-condition',
+    target: 'connected-condition',
+    label: '否',
+    sourceSide: 'bottom',
+    targetSide: 'top',
+  }),
+  lineageEdge({ id: 'transfer-to-agent', source: 'transfer', target: 'agent' }),
+  lineageEdge({ id: 'connected-to-agent', source: 'connected-condition', target: 'agent', label: '已接通' }),
+  lineageEdge({ id: 'agent-to-handoff', source: 'agent', target: 'handoff' }),
+  lineageEdge({ id: 'handoff-to-target', source: 'handoff', target: 'related-target', label: '关联编号', kind: 'related' }),
+  lineageEdge({ id: 'agent-to-consultation', source: 'agent', target: 'consultation' }),
 ]
